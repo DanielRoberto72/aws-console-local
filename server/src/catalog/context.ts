@@ -46,20 +46,28 @@ export function createCatalogContext(deps: {
 }
 
 /**
- * O emulador devolve endereços como 127.0.0.1:porta, válidos só de dentro dele.
- * Aqui o host é trocado pelo do endpoint configurado ("emulator" no compose).
+ * O emulador devolve endereços como 127.0.0.1:porta ou <id>.execute-api.<região>.localhost:porta,
+ * válidos só de dentro dele. A conexão vai para o host do endpoint configurado ("emulator" no
+ * compose), mas o cabeçalho Host continua o original: o emulador escolhe a API por ele, e sem
+ * ele responde 403 (a partir da versão 1.0.632).
  */
+export function emulatorTarget(location: string, endpoint: string): { url: URL; host: string } {
+  const url = new URL(location);
+  const host = url.host;
+  url.protocol = 'https:';
+  url.hostname = new URL(endpoint).hostname;
+  return { url, host };
+}
+
 function emulatorFetch(
   location: string,
   init: { method: string; headers?: Record<string, string>; body?: string },
   endpoint: string,
   agent: Agent,
 ): Promise<EmulatorResponse> {
-  const url = new URL(location);
-  url.protocol = 'https:';
-  url.hostname = new URL(endpoint).hostname;
+  const { url, host } = emulatorTarget(location, endpoint);
   return new Promise((resolve, reject) => {
-    const req = request(url, { agent, method: init.method, headers: init.headers, timeout: 30_000 }, (res) => {
+    const req = request(url, { agent, method: init.method, headers: { ...init.headers, host }, timeout: 30_000 }, (res) => {
       const chunks: Buffer[] = [];
       let size = 0;
       res.on('data', (chunk: Buffer) => {
