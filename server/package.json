@@ -58,7 +58,7 @@
     "@aws-sdk/client-translate": "^3.1177.0",
     "@aws-sdk/client-wafv2": "^3.1177.0",
     "@fastify/multipart": "^10.1.9",
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "@smithy/node-http-handler": "^4.14.2",
     "fastify": "^5.12.8",
     "fflate": "^0.8.3",
