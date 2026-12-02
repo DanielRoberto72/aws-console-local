@@ -9,6 +9,7 @@ do reinício do emulador, confere que voltaram ligados aos IDs novos.
 """
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -129,11 +130,15 @@ def do_verify():
 
     # Pelo repasse: a porta do host fica fixa mesmo com a porta interna nova.
     local = find("rds", "db-instance", lambda r: r["id"] == NAME)["attrs"].get("localEndpoint") or fail("RDS sem endpoint no host")
-    sql = subprocess.run(
-        ["docker", "compose", "exec", "-T", "-e", f"PGPASSWORD={DB_PASSWORD}", "db", "psql", "-h", "host.docker.internal", "-p", local.split(":")[1], "-U", "admin1", "-d", "app", "-tAc", "select 7"],
-        capture_output=True,
-        text=True,
-    )
+    host_port = local.split(":")[1]
+    # A porta está publicada só em 127.0.0.1 do host. Com psql instalado (como no runner do CI),
+    # conecta direto, como o usuário faria; sem ele, usa o psql do container do banco, que alcança
+    # o host por host.docker.internal (existe no Docker Desktop, não no Docker do Linux).
+    if shutil.which("psql"):
+        command = ["psql", "-h", "127.0.0.1", "-p", host_port, "-U", "admin1", "-d", "app", "-tAc", "select 7"]
+    else:
+        command = ["docker", "compose", "exec", "-T", "-e", f"PGPASSWORD={DB_PASSWORD}", "db", "psql", "-h", "host.docker.internal", "-p", host_port, "-U", "admin1", "-d", "app", "-tAc", "select 7"]
+    sql = subprocess.run(command, capture_output=True, text=True, env={**os.environ, "PGPASSWORD": DB_PASSWORD})
     if sql.stdout.strip() != "7":
         fail(f"não conectou no RDS pela porta do host {local}: {sql.stderr.strip()}")
 
