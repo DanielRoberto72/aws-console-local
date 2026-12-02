@@ -22,7 +22,7 @@ services:
       retries: 20
 
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     environment:
       POSTGRES_USER: console
       POSTGRES_PASSWORD: console
