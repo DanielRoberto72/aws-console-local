@@ -14,8 +14,9 @@ import { useNotifications } from '../../layout/notifications';
 import { CreateResourceModal } from './CreateResourceModal';
 import { formatAttribute } from './fields';
 
-export const itemHref = (service: string, type: string, id: string, parentId?: string) =>
-  `/c/${service}/${type}/item?id=${encodeURIComponent(id)}${parentId ? `&parent=${encodeURIComponent(parentId)}` : ''}`;
+import { itemHref } from '../../layout/services';
+
+export { itemHref };
 
 interface ResourceListProps {
   service: string;

@@ -73,6 +73,20 @@ CREATE TABLE IF NOT EXISTS emulator_scores (
   fetched_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Ambientes guardados no próprio console: pontos de restauração e modelos criados pelo usuário.
+-- Ficam fora das tabelas do ambiente, então sobrevivem a importar, reiniciar e restaurar.
+CREATE TABLE IF NOT EXISTS saved_environments (
+  id bigserial PRIMARY KEY,
+  kind text NOT NULL CHECK (kind IN ('restore-point', 'template')),
+  title text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  automatic boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  emulator_version text,
+  resources jsonb NOT NULL,
+  document bytea NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS sync_state (
   id int PRIMARY KEY CHECK (id = 1),
   restored_boot_id text,

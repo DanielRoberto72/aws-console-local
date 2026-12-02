@@ -81,9 +81,9 @@ export function ConsoleLayout({ children }: { children: ReactNode }) {
     services.flatMap((s) => s.links)
       .filter((link) => location.pathname === link.href || location.pathname.startsWith(`${link.href}/`))
       .sort((a, b) => b.href.length - a.href.length)[0]?.href ??
-    services.find((s) => location.pathname.startsWith(s.basePath))?.links[0]?.href ??
+    services.find((s) => s.basePaths.some((path) => location.pathname.startsWith(path)))?.links[0]?.href ??
     location.pathname;
-  const activeService = services.find((s) => location.pathname.startsWith(s.basePath));
+  const activeService = services.find((s) => s.basePaths.some((path) => location.pathname.startsWith(path)));
 
   return (
     <PageChromeContext.Provider value={chrome}>

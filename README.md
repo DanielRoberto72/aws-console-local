@@ -22,8 +22,9 @@ AWS em erros, limites e detalhes.
   reinicia. Isso inclui recursos criados fora do console, pela AWS CLI, por SDKs ou pelo Terraform.
 - **Endpoints locais fixos.** Bancos, caches e brokers (RDS, ElastiCache, Redshift, OpenSearch, MQ, AppSync) recebem
   uma porta fixa em `localhost`, que não muda entre reinícios do emulador.
-- **Ambientes e modelos de laboratório.** O ambiente inteiro pode ser exportado para um arquivo, importado em outra
-  máquina ou reiniciado do zero, e há cenários prontos para praticar.
+- **Ambientes e modelos de laboratório.** O ambiente inteiro pode ser exportado para um arquivo (com ou sem
+  segredos), importado em outra máquina, guardado em pontos de restauração ou reiniciado do zero. Há cenários prontos
+  para praticar, e o ambiente atual pode virar um modelo novo.
 - **Fidelidade por serviço.** Cada serviço mostra a fração dos testes do AWS Emulator em que ele responde como a AWS,
   e o que falha, na versão do emulador em uso.
 - **Atualização com volta.** Um script atualiza o emulador para a versão mais recente e guarda a anterior, e a página
@@ -103,10 +104,12 @@ No S3, use endereçamento path-style (`forcePathStyle: true` no SDK para JavaScr
 
 | Categoria | Serviço | Operações |
 | --- | --- | --- |
+| Computação | **EC2** | Painel, instâncias com início, interrupção, reinicialização e encerramento em lote, assistente "Executar instância" (AMI, tipo, par de chaves e grupo de segurança criados na hora), detalhe com segurança e redes |
 | Computação | **Lambda** | Criar funções (Python e Node.js), editar e implantar código ou .zip, testar com evento e ver a saída do log, variáveis de ambiente |
 | Armazenamento | **S3** | Buckets, pastas, upload e download, esvaziar |
 | Armazenamento | **S3 Vectors** | Buckets e índices de vetores, inserir vetores com metadados, busca por similaridade |
 | Banco de dados | **DynamoDB** | Tabelas e itens (DynamoDB JSON) |
+| Banco de dados | **RDS** | Criação em seções (mecanismo, credenciais, instância, armazenamento), detalhe com host, porta, URL e linha de comando para conectar desta máquina e de dentro do compose |
 | Integração | **SQS** | Filas padrão e FIFO, enviar, receber e excluir mensagens |
 | Integração | **SNS** | Tópicos, assinaturas (SQS, Lambda, HTTP, e-mail) com política de filtro, publicar |
 | Integração | **EventBridge** | Barramentos, regras (padrão ou agendamento), destinos, enviar eventos |
@@ -115,12 +118,13 @@ No S3, use endereçamento path-style (`forcePathStyle: true` no SDK para JavaScr
 | Gerenciamento | **CloudWatch Logs** | Grupos e fluxos de logs, retenção, eventos (atualizados a cada 5 s) |
 | Gerenciamento | **Systems Manager** | Parameter Store (String, StringList, SecureString) |
 | Segurança | **IAM** | Usuários (grupos, permissões, chaves de acesso), grupos de usuários, funções (entidades confiáveis, política de confiança) e políticas gerenciadas com versões |
+| Segurança | **Cognito** | Grupos de usuários com usuários e clientes de aplicativo, teste de login com os tokens JWT decodificados e variáveis para configurar a app |
 | Segurança | **Secrets Manager** | Segredos, recuperar e editar o valor |
 | Machine Learning | **Bedrock** | Catálogo de modelos e playground de chat, sem inferência real |
 
 ### Serviços do catálogo
 
-Os demais serviços vêm de um catálogo genérico. Cada tipo de recurso declara no servidor como é listado, criado,
+Os demais serviços vêm de um catálogo genérico (EC2, RDS e Cognito também, com telas próprias por cima dele). Cada tipo de recurso declara no servidor como é listado, criado,
 excluído e persistido, e quais ações aceita. A partir dessa declaração são gerados a tabela, o formulário, a página
 de detalhe (com subrecursos e ações) e a persistência.
 
@@ -266,13 +270,22 @@ A página **Ambiente** (link no fim da navegação lateral) reúne as operaçõe
 
 - **Exportar** baixa um arquivo `.json.gz` com tudo o que o console guarda: recursos, código das funções Lambda,
   objetos do S3 e itens do DynamoDB. O arquivo inclui os valores de segredos, parâmetros e senhas guardados.
+- **Exportar sem segredos** troca os valores do Secrets Manager e dos parâmetros SecureString por
+  `removido-na-exportacao` e remove as senhas de bancos e usuários, que voltam com o padrão do serviço. Variáveis de
+  ambiente e código das funções Lambda continuam no arquivo: o console não sabe o que nelas é sensível.
 - **Importar** substitui o ambiente atual pelo de um arquivo exportado, em outra máquina ou em outro momento.
+- **Pontos de restauração** guardam o ambiente no banco do console, para voltar a ele sem baixar arquivo. Eles ficam
+  fora do ambiente: sobrevivem a importar, reiniciar e carregar modelos, e podem ser baixados como arquivo. Antes de
+  cada troca de ambiente o console cria um ponto automático, e guarda os 5 automáticos mais recentes.
 - **Modelos de laboratório** são ambientes prontos em `server/templates/`:
   - *Fan-out de pedidos com SNS e SQS*: tópico entregando em duas filas (uma com fila de mensagens mortas) e numa
     função Lambda.
   - *Catálogo de produtos*: tabela DynamoDB com itens, bucket S3 com imagens, parâmetros, um segredo e uma função
     configurada por variáveis de ambiente.
   - *Fluxo de aprovação com Step Functions*: máquina de estados com funções Lambda, regra do EventBridge e agendamento.
+- **Salvar ambiente atual como modelo** cria um modelo a partir do que está no emulador, sem segredos e senhas. Ele
+  aparece junto dos modelos do repositório e pode ser baixado no formato de `server/templates/`, para entrar no
+  repositório.
 - **Reiniciar o ambiente** apaga todos os recursos e começa do zero.
 
 Importar, carregar um modelo e reiniciar substituem o ambiente inteiro, com confirmação. O banco é trocado e o
@@ -338,11 +351,18 @@ Validação:
 npm run typecheck
 npm test
 ./scripts/check-persistence.sh       # persistência ponta a ponta, contra a stack do Docker Compose
-python3 scripts/check-environment.py # exportar, importar, reiniciar e modelos, contra a mesma stack
+python3 scripts/check-environment.py # ambientes, pontos de restauração e modelos, contra a mesma stack
 ```
 
-Os dois scripts de ponta a ponta preservam o ambiente atual. O GitHub Actions (`.github/workflows/ci.yml`) roda
-tipos, testes e build, além do ShellCheck nos scripts, a cada push e pull request.
+Os dois scripts de ponta a ponta preservam o ambiente atual (o de ambientes pode descartar pontos de restauração
+automáticos antigos, porque o console guarda só os 5 mais recentes). No GitHub Actions:
+
+- `ci.yml` roda tipos, testes e build, além do ShellCheck nos scripts, a cada push e pull request.
+- `e2e.yml` sobe a stack inteira e roda os dois scripts de ponta a ponta. Como o build do emulador baixa o pacote da
+  AWS, ele roda só na `main` e sob demanda (*Run workflow*).
+- `release.yml` publica a release ao enviar uma tag `v*`, com as notas montadas dos commits desde a tag anterior. Se
+  a release já existir, não faz nada.
+- O Dependabot (`.github/dependabot.yml`) abre pull requests semanais para npm, GitHub Actions e imagens Docker.
 
 ## Estrutura do repositório
 
@@ -361,13 +381,14 @@ tipos, testes e build, além do ShellCheck nos scripts, a cada push e pull reque
 │   │   └── services/        # definições dos serviços do catálogo (EC2, RDS, Cognito, KMS...)
 │   ├── forwarding/          # repasse TCP das portas internas do emulador para portas fixas do host
 │   ├── emulator/            # versão do emulador, versão mais recente e notas de fidelidade por serviço
-│   ├── environment/         # exportar, importar, reiniciar o ambiente e modelos de laboratório
+│   ├── environment/         # exportar (com ou sem segredos), importar, reiniciar, pontos de restauração e modelos
 │   ├── sync/                # monitor que decide entre restaurar e espelhar
 │   └── overview/ activity/  # uso consolidado e histórico de ações
 ├── server/templates/        # modelos de laboratório (ambientes exportados)
 ├── web/src/
 │   ├── layout/              # TopNavigation, SideNavigation, breadcrumbs e notificações
 │   └── pages/               # telas por serviço; pages/catalog/ tem as telas genéricas do catálogo,
+│                            # pages/ec2, rds e cognito as telas próprias sobre a API do catálogo,
 │                            # pages/emulator/ a versão e a fidelidade e pages/environment/ o ambiente
 └── scripts/                 # atualização do emulador, geração dos modelos e verificações de ponta a ponta
 ```
@@ -383,6 +404,11 @@ persistência são geradas a partir da declaração.
 **Serviço com telas dedicadas:** crie o módulo em `server/src/<serviço>/` com o service, as rotas e um `SyncAdapter`
 (use o `ResourceStore` se não precisar de consultas próprias). Registre-o em `server/src/app.ts` na posição certa da
 ordem de restauração. Crie as páginas em `web/src/pages/<serviço>/` e a entrada em `web/src/layout/services.ts`.
+
+**Telas próprias para um serviço do catálogo** (como EC2, RDS e Cognito): mantenha a declaração no catálogo, que
+continua cuidando da API, da validação e da persistência, e registre o tipo em `DEDICATED_TYPES` de
+`web/src/layout/services.ts`. A navegação e os links do catálogo passam a levar às rotas novas, e as páginas usam
+`catalogApi` e os campos declarados (`useCatalogType` e `FieldsForm`).
 
 ## Licença
 

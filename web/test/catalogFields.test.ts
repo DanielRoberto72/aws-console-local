@@ -57,7 +57,7 @@ describe('navegação do catálogo', () => {
   };
 
   it('só lista tipos principais e visíveis', () => {
-    expect(catalogEntry(service).links).toEqual([{ text: 'Grupos de usuários', href: '/c/cognito/user-pool' }]);
+    expect(catalogEntry(service).links).toEqual([{ text: 'Grupos de usuários', href: '/cognito/user-pools' }]);
   });
 
   it('serviço só com ferramentas ganha o link "Experimentar"', () => {

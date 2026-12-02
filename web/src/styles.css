@@ -37,3 +37,9 @@
 .fidelity-list li + li {
   margin-top: 4px;
 }
+
+/* Resumo do assistente "Executar instância": acompanha a rolagem do formulário. */
+.sticky-summary {
+  position: sticky;
+  top: 72px;
+}

@@ -65,6 +65,7 @@ import { EmulatorInfo } from './emulator/emulatorInfo.js';
 import { EmulatorControl } from './environment/emulatorControl.js';
 import { EnvironmentService } from './environment/environmentService.js';
 import { environmentRoutes } from './environment/routes.js';
+import type { SensitiveInputs } from './environment/redaction.js';
 import { emulatorRoutes } from './emulator/routes.js';
 import { CatalogForwarding } from './forwarding/catalogForwarding.js';
 import type { PortRange } from './forwarding/endpoints.js';
@@ -191,7 +192,7 @@ export async function buildApp(deps: AppDeps): Promise<{ app: FastifyInstance; s
   overviewRoutes(app, deps.db, sync);
   const control = new EmulatorControl(deps.emulatorInfoDir);
   emulatorRoutes(app, new EmulatorInfo(deps.db, control, app.log));
-  environmentRoutes(app, new EnvironmentService(deps.db, sync, deps.probe, control, TEMPLATES_DIR, app.log));
+  environmentRoutes(app, new EnvironmentService(deps.db, sync, deps.probe, control, TEMPLATES_DIR, sensitiveInputs(registry), app.log));
 
   if (deps.webDistDir && existsSync(deps.webDistDir)) {
     await app.register(fastifyStatic, { root: deps.webDistDir });
@@ -203,4 +204,11 @@ export async function buildApp(deps: AppDeps): Promise<{ app: FastifyInstance; s
   }
 
   return { app, sync, forwarding };
+}
+
+/** Campos preservados pelo catálogo (senhas), que a exportação sem segredos remove. */
+function sensitiveInputs(registry: CatalogRegistry): SensitiveInputs {
+  return new Map(
+    registry.services.flatMap((service) => service.types.filter((t) => t.preserve?.length).map((t) => [`${service.id}/${t.key}`, t.preserve!] as const)),
+  );
 }

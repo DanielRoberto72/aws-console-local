@@ -58,6 +58,15 @@ import { CreateBucketPage } from './pages/s3/CreateBucketPage';
 import { CreateQueuePage } from './pages/sqs/CreateQueuePage';
 import { QueueDetailPage } from './pages/sqs/QueueDetailPage';
 import { QueuesPage } from './pages/sqs/QueuesPage';
+import { Ec2Dashboard } from './pages/ec2/Ec2Dashboard';
+import { InstanceDetailPage } from './pages/ec2/InstanceDetailPage';
+import { InstancesPage } from './pages/ec2/InstancesPage';
+import { LaunchInstancePage } from './pages/ec2/LaunchInstancePage';
+import { CreateDatabasePage } from './pages/rds/CreateDatabasePage';
+import { DatabaseDetailPage } from './pages/rds/DatabaseDetailPage';
+import { DatabasesPage } from './pages/rds/DatabasesPage';
+import { UserPoolDetailPage } from './pages/cognito/UserPoolDetailPage';
+import { UserPoolsPage } from './pages/cognito/UserPoolsPage';
 
 export function App() {
   return (
@@ -133,6 +142,18 @@ export function App() {
               <Route path="/bedrock" element={<Navigate to="/bedrock/playground" replace />} />
               <Route path="/bedrock/playground" element={<PlaygroundPage />} />
               <Route path="/bedrock/models" element={<ModelsPage />} />
+              <Route path="/ec2" element={<Navigate to="/ec2/home" replace />} />
+              <Route path="/ec2/home" element={<Ec2Dashboard />} />
+              <Route path="/ec2/instances" element={<InstancesPage />} />
+              <Route path="/ec2/launch" element={<LaunchInstancePage />} />
+              <Route path="/ec2/instances/:id" element={<InstanceDetailPage />} />
+              <Route path="/rds" element={<Navigate to="/rds/databases" replace />} />
+              <Route path="/rds/databases" element={<DatabasesPage />} />
+              <Route path="/rds/create" element={<CreateDatabasePage />} />
+              <Route path="/rds/databases/:id" element={<DatabaseDetailPage />} />
+              <Route path="/cognito" element={<Navigate to="/cognito/user-pools" replace />} />
+              <Route path="/cognito/user-pools" element={<UserPoolsPage />} />
+              <Route path="/cognito/user-pools/:id" element={<UserPoolDetailPage />} />
               <Route path="/c/:service" element={<CatalogServiceRedirect />} />
               <Route path="/c/:service/tools" element={<CatalogToolsPage />} />
               <Route path="/c/:service/:type" element={<CatalogTypePage />} />

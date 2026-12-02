@@ -1,7 +1,6 @@
 import Alert from '@cloudscape-design/components/alert';
 import Box from '@cloudscape-design/components/box';
 import Button from '@cloudscape-design/components/button';
-import Cards from '@cloudscape-design/components/cards';
 import Container from '@cloudscape-design/components/container';
 import ContentLayout from '@cloudscape-design/components/content-layout';
 import FileUpload from '@cloudscape-design/components/file-upload';
@@ -9,52 +8,34 @@ import FormField from '@cloudscape-design/components/form-field';
 import Header from '@cloudscape-design/components/header';
 import SpaceBetween from '@cloudscape-design/components/space-between';
 import StatusIndicator from '@cloudscape-design/components/status-indicator';
-import { useEffect, useState, type ReactNode } from 'react';
-import { environmentApi, EXPORT_URL, type LabTemplate } from '../../api/environment';
+import { useEffect, useState } from 'react';
+import { environmentApi, exportUrl } from '../../api/environment';
 import { overviewApi } from '../../api/overview';
 import { DeleteModal } from '../../components/DeleteModal';
 import { LoadError } from '../../components/ErrorAlert';
 import { usePolling, useRemote } from '../../hooks/useRemote';
 import { useBreadcrumbs } from '../../layout/ConsoleLayout';
 import { useNotifications } from '../../layout/notifications';
-import { useServiceDirectory } from '../../layout/serviceDirectory';
+import { REPLACE_WARNING, type ReplaceRequest } from './confirmation';
+import { LabTemplates } from './LabTemplates';
 import { replacementProgress, type Replacement } from './replacement';
+import { RestorePoints } from './RestorePoints';
 
 const POLL_MS = 2_000;
 
-interface Confirmation {
-  title: string;
-  description: ReactNode;
-  confirmationText: string;
-  actionLabel: string;
-  /** Texto da notificação de sucesso quando o emulador terminar de reiniciar. */
-  done: string;
-  run: () => Promise<unknown>;
-}
-
-const REPLACE_WARNING =
-  'Tudo o que existe hoje no emulador e no banco será apagado. O emulador reinicia e recebe o novo ambiente em alguns segundos. A atividade recente e os endpoints locais são mantidos.';
-
-function resourcesText(resources: Record<string, number>, serviceName: (id: string) => string): string {
-  return Object.entries(resources)
-    .filter(([service]) => service !== 'iam')
-    .map(([service, count]) => `${serviceName(service)} (${count})`)
-    .join(', ');
-}
-
-/** Exportar, importar, carregar modelos e reiniciar o ambiente inteiro do emulador. */
+/** Exportar, importar, guardar, carregar modelos e reiniciar o ambiente inteiro do emulador. */
 export function EnvironmentPage() {
   useBreadcrumbs([
     { text: 'Console', href: '/' },
     { text: 'Ambiente', href: '/environment' },
   ]);
   const notifications = useNotifications();
-  const { serviceName } = useServiceDirectory();
   const status = useRemote((signal) => environmentApi.status(signal), []);
   const templates = useRemote((signal) => environmentApi.templates(signal), []);
+  const points = useRemote((signal) => environmentApi.restorePoints(signal), []);
   const sync = useRemote((signal) => overviewApi.status(signal), []);
   const [file, setFile] = useState<File[]>([]);
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [confirmation, setConfirmation] = useState<ReplaceRequest | null>(null);
   const [replacement, setReplacement] = useState<Replacement | null>(null);
 
   const progress = replacement && sync.data ? replacementProgress(replacement, sync.data) : null;
@@ -68,7 +49,6 @@ export function EnvironmentPage() {
   const canReplace = status.data?.canReplace ?? false;
   const busy = replacement !== null;
 
-  const confirm = (c: Confirmation) => setConfirmation(c);
   const runConfirmed = async () => {
     if (!confirmation) return;
     const previousRestoreAt = (await overviewApi.status()).lastRestoreAt;
@@ -76,6 +56,8 @@ export function EnvironmentPage() {
     setReplacement({ previousRestoreAt, done: confirmation.done });
     setFile([]);
     sync.reload();
+    // A troca guardou um ponto automático do ambiente anterior.
+    points.reload();
   };
 
   const importFile = file[0];
@@ -83,7 +65,7 @@ export function EnvironmentPage() {
   return (
     <ContentLayout
       header={
-        <Header variant="h1" description="Guarde o ambiente num arquivo, compartilhe, comece de um modelo pronto ou volte ao zero.">
+        <Header variant="h1" description="Guarde o ambiente num arquivo ou no banco, compartilhe, comece de um modelo pronto ou volte ao zero.">
           Ambiente
         </Header>
       }
@@ -91,7 +73,7 @@ export function EnvironmentPage() {
       <SpaceBetween size="l">
         {status.error ? <LoadError error={status.error} onRetry={status.reload} /> : null}
         {status.data && !canReplace && (
-          <Alert type="warning" header="Importar, carregar modelos e reiniciar estão indisponíveis">
+          <Alert type="warning" header="Importar, restaurar, carregar modelos e reiniciar estão indisponíveis">
             {status.data.reason}
           </Alert>
         )}
@@ -109,18 +91,29 @@ export function EnvironmentPage() {
               variant="h2"
               description="Arquivo .json.gz com tudo o que o console guarda: recursos, código das funções, objetos do S3 e itens do DynamoDB."
               actions={
-                <Button iconName="download" href={EXPORT_URL} download>
-                  Exportar ambiente
-                </Button>
+                <SpaceBetween direction="horizontal" size="xs">
+                  <Button iconName="download" href={exportUrl({ redacted: true })} download>
+                    Exportar sem segredos
+                  </Button>
+                  <Button variant="primary" iconName="download" href={exportUrl({ redacted: false })} download>
+                    Exportar ambiente
+                  </Button>
+                </SpaceBetween>
               }
             >
               Exportar
             </Header>
           }
         >
-          <Box variant="p">
-            O arquivo inclui valores de segredos, parâmetros e senhas guardados pelo console. Compartilhe só com quem pode vê-los.
-          </Box>
+          <SpaceBetween size="xs">
+            <Box variant="p">
+              <b>Exportar ambiente</b> inclui valores de segredos, parâmetros e senhas guardados pelo console. Compartilhe só com quem pode vê-los.
+            </Box>
+            <Box variant="p">
+              <b>Exportar sem segredos</b> troca os valores do Secrets Manager e dos parâmetros SecureString por um texto fixo e remove as senhas
+              de bancos e usuários, que voltam com o padrão do serviço. Variáveis de ambiente e código das funções Lambda continuam no arquivo.
+            </Box>
+          </SpaceBetween>
         </Container>
 
         <Container header={<Header variant="h2" description="Substitui o ambiente atual pelo de um arquivo exportado por este console.">Importar</Header>}>
@@ -144,7 +137,7 @@ export function EnvironmentPage() {
               disabled={!importFile || !canReplace || busy}
               onClick={() =>
                 importFile &&
-                confirm({
+                setConfirmation({
                   title: 'Importar ambiente',
                   description: (
                     <>
@@ -163,59 +156,17 @@ export function EnvironmentPage() {
           </SpaceBetween>
         </Container>
 
-        <Cards<LabTemplate>
-          header={
-            <Header variant="h2" counter={templates.data ? `(${templates.data.templates.length})` : undefined} description="Cenários prontos para praticar. Carregar um modelo substitui o ambiente atual.">
-              Modelos de laboratório
-            </Header>
-          }
-          loading={templates.loading}
-          loadingText="Carregando modelos"
-          items={templates.data?.templates ?? []}
-          trackBy="id"
-          cardDefinition={{
-            header: (t) => t.title,
-            sections: [
-              { id: 'description', content: (t) => t.description },
-              { id: 'resources', header: 'Recursos', content: (t) => resourcesText(t.resources, serviceName) },
-              {
-                id: 'load',
-                content: (t) => (
-                  <Button
-                    disabled={!canReplace || busy}
-                    ariaLabel={`Carregar o modelo ${t.title}`}
-                    onClick={() =>
-                      confirm({
-                        title: 'Carregar modelo',
-                        description: (
-                          <>
-                            Carregar o modelo <b>{t.title}</b>? {REPLACE_WARNING}
-                          </>
-                        ),
-                        confirmationText: 'carregar',
-                        actionLabel: 'Carregar modelo',
-                        done: `Modelo ${t.title} carregado.`,
-                        run: () => environmentApi.loadTemplate(t.id),
-                      })
-                    }
-                  >
-                    Carregar
-                  </Button>
-                ),
-              },
-            ],
-          }}
-          cardsPerRow={[{ cards: 1 }, { minWidth: 700, cards: 3 }]}
-          empty={templates.error ? <LoadError error={templates.error} onRetry={templates.reload} /> : 'Nenhum modelo disponível.'}
-        />
+        <RestorePoints points={points} canReplace={canReplace} busy={busy} onReplace={setConfirmation} />
+
+        <LabTemplates templates={templates} canReplace={canReplace} busy={busy} onReplace={setConfirmation} />
 
         <Container header={<Header variant="h2" description="Apaga todos os recursos do emulador e tudo o que o console guardou deles.">Reiniciar o ambiente</Header>}>
           <SpaceBetween size="m">
-            <Box variant="p">Exporte o ambiente antes se quiser voltar a ele depois.</Box>
+            <Box variant="p">O console guarda um ponto de restauração automático antes, para você poder voltar.</Box>
             <Button
               disabled={!canReplace || busy}
               onClick={() =>
-                confirm({
+                setConfirmation({
                   title: 'Reiniciar o ambiente',
                   description: <>Começar do zero? {REPLACE_WARNING}</>,
                   confirmationText: 'reiniciar',

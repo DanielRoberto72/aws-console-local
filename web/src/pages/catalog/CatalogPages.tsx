@@ -21,7 +21,7 @@ import { useRemote } from '../../hooks/useRemote';
 import { useBreadcrumbs } from '../../layout/ConsoleLayout';
 import { useNotifications } from '../../layout/notifications';
 import { useServiceDirectory } from '../../layout/serviceDirectory';
-import { catalogEntry, catalogHref, catalogToolsHref } from '../../layout/services';
+import { catalogEntry, catalogHref, catalogToolsHref, dedicatedType } from '../../layout/services';
 import { attributeLabel, formatAttribute } from './fields';
 import { ActionModal, RunForm } from './RunForm';
 import { itemHref, ResourceList } from './ResourceList';
@@ -64,6 +64,8 @@ export function CatalogTypePage() {
   useBreadcrumbs(service && type ? [serviceCrumb(service), { text: type.label, href: catalogHref(service.id, type.key) }] : []);
   if (!service) return pending;
   if (!type) return <Navigate to={catalogEntry(service).links[0]?.href ?? '/'} replace />;
+  const dedicated = dedicatedType(service.id, type.key);
+  if (dedicated) return <Navigate to={dedicated.list} replace />;
 
   return (
     <SpaceBetween size="l">
@@ -103,6 +105,8 @@ export function CatalogItemPage() {
 
   if (!service) return pending;
   if (!type) return <Navigate to={catalogEntry(service).links[0]?.href ?? '/'} replace />;
+  const dedicated = dedicatedType(service.id, type.key);
+  if (dedicated) return <Navigate to={dedicated.item(id)} replace />;
   if (detail.error) return <LoadError error={detail.error} onRetry={detail.reload} />;
   if (!detail.data) return <Spinner size="large" />;
 

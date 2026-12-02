@@ -1,0 +1,41 @@
+name: Release
+
+# Publica a release ao enviar uma tag v*, com as notas montadas dos commits desde a tag anterior.
+# Se a release já existir (criada à mão com notas próprias), não faz nada.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publicar release
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "A release $TAG já existe; nada a fazer."
+            exit 0
+          fi
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^" 2>/dev/null || true)
+          range=${previous:+$previous..}$TAG
+          {
+            echo "## Mudanças"
+            echo
+            git log --no-merges --format='- %s' "$range"
+            if [ -n "$previous" ]; then
+              echo
+              echo "Comparação completa: https://github.com/$GITHUB_REPOSITORY/compare/$previous...$TAG"
+            fi
+          } > notes.md
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file notes.md

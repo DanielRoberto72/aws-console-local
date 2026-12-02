@@ -1,0 +1,41 @@
+name: Ponta a ponta
+
+# Sobe a stack inteira (emulador, banco e app) e roda as verificações de persistência e de
+# ambientes. O build do emulador baixa o pacote da AWS a cada execução, por isso roda só na
+# main e sob demanda, e não em todo pull request.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Stack completa
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Subir a stack
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Esperar o emulador e a primeira restauração
+        run: |
+          for _ in $(seq 1 90); do
+            if curl -sf http://127.0.0.1:8080/api/status | grep -q '"emulator":"online"'; then exit 0; fi
+            sleep 2
+          done
+          curl -s http://127.0.0.1:8080/api/status || true
+          exit 1
+      - name: Persistência
+        run: scripts/check-persistence.sh
+      - name: Ambientes, pontos de restauração e modelos
+        run: python3 scripts/check-environment.py
+      - name: Logs da stack
+        if: failure()
+        run: docker compose logs --no-color --tail 300

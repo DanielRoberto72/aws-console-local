@@ -74,6 +74,8 @@ export interface EnvironmentFile {
   /** Presentes nos modelos de laboratório. */
   title?: string;
   description?: string;
+  /** Sem valores de segredos, parâmetros SecureString e senhas (ver redactEnvironment). */
+  redacted?: boolean;
   tables: Record<string, EnvironmentRow[]>;
 }
 
